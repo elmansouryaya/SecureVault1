@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" id="metaTheme">
+<title>SecureVault — Private Messages</title>
+<script>
+/* Apply the saved theme before first paint (no flash) */
+(function(){var t=null;try{t=localStorage.getItem("securevault.theme")}catch(e){}
+if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+document.documentElement.dataset.theme=t;})();
+</script>
+<style>
+:root{--bg:#f4f5f8;--surface:#fff;--text:#14171f;--muted:#5d6472;--faint:#8b92a0;--line:#e3e6ec;--accent:#2848d8;--accent-ink:#fff;--soft:#eaeefc;--ok:#0f7b57;--okbg:#e3f4ec;--bad:#c4263f;--badbg:#fde8ec;--recv:#eef0f4;--field:#f7f8fa;--shadow:0 1px 2px rgba(20,23,31,.05);
+--mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;--app-height:100dvh}
+:root[data-theme=dark]{--bg:#0b0d12;--surface:#13161d;--text:#e8eaf0;--muted:#98a0af;--faint:#6b7382;--line:#232834;--accent:#7b95ff;--accent-ink:#0b0d12;--soft:#1a2036;--ok:#4cc79a;--okbg:#10261f;--bad:#ff7a90;--badbg:#2b1219;--recv:#1e222c;--field:#0f1218;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg)}
+body{color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}:disabled{opacity:.55;cursor:not-allowed}
+
+.app{width:100%;height:var(--app-height);display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top)}
+.topbar{height:56px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,env(safe-area-inset-left));background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:17px}
+.brand-name{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.header-right{display:flex;align-items:center;gap:8px}
+.chip{display:flex;align-items:center;gap:7px;height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap}
+.chip.secure{border-color:transparent;background:var(--okbg);color:var(--ok)}
+.connection-dot{width:7px;height:7px;border-radius:50%;background:#d98a06;animation:pulse 1.6s infinite}
+.connection-dot.online{background:var(--ok);animation:none}.connection-dot.error{background:var(--bad);animation:none}
+@keyframes pulse{50%{opacity:.35}}
+#themeToggle{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:none;color:var(--muted);font-size:16px}
+#themeToggle:hover{color:var(--text)}
+.i-sun{display:none}:root[data-theme=dark] .i-sun{display:block}:root[data-theme=dark] .i-moon{display:none}
+
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr)}
+.side{min-height:0;overflow-y:auto;background:var(--surface);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:18px}
+.main{min-width:0;min-height:0;display:flex;flex-direction:column}
+.maintabs{flex-shrink:0;display:flex;gap:4px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.maintabs button{display:flex;align-items:center;gap:7px;height:44px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-weight:550}
+.maintabs button:hover{color:var(--text)}
+.maintabs svg{font-size:16px}
+.pane{flex:1;min-height:0;display:none;flex-direction:column}
+.app[data-view=chat] #paneChat,.app[data-view=left] #paneChat,.app[data-view=files] #paneFiles,.app[data-view=security] #paneSecurity{display:flex}
+.app[data-view=chat] .maintabs [data-go=chat],.app[data-view=left] .maintabs [data-go=chat],.app[data-view=files] .maintabs [data-go=files],.app[data-view=security] .maintabs [data-go=security]{color:var(--accent);border-bottom-color:var(--accent)}
+#paneChat{background:var(--surface);padding:0 20px}
+.scroll{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+
+/* sidebar */
+.sec-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sec-head h3,.h3{margin:0;font-size:13px;font-weight:650;color:var(--muted)}
+.mini{height:28px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font-size:12px;font-weight:550}
+.mini:hover{background:var(--soft)}.mini.danger{color:var(--bad)}
+.conv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;cursor:pointer}
+.conv:hover{background:var(--field)}.conv.active{background:var(--soft)}
+.conv b{display:block;font-size:14px;font-weight:600}.conv small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+.conv .live{width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0}
+.conv-actions{display:flex;gap:8px;margin-top:8px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}
+.box h3{margin:0 0 10px;font-size:14px;font-weight:650}
+.stepper{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:0;list-style:none;counter-reset:s}
+.stepper li{display:flex;align-items:center;gap:9px;color:var(--faint);font-size:13px;counter-increment:s}
+.stepper li::before{content:counter(s);width:21px;height:21px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;font-size:11px}
+.stepper li.active{color:var(--text);font-weight:600}.stepper li.active::before{border-color:var(--accent);color:var(--accent)}
+.stepper li.done{color:var(--muted)}.stepper li.done::before{content:"✓";border-color:transparent;background:var(--ok);color:var(--surface)}
+.field{position:relative;margin-bottom:10px}
+#pairingSecret,.select,#acceptSecret{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--field);outline:none;padding:0 12px;font-size:16px}
+#pairingSecret{padding-right:78px;font-family:var(--mono);font-size:15px}
+#pairingSecret:focus,.select:focus,#acceptSecret:focus{border-color:var(--accent)}
+.select{font-size:14px}#acceptSecret{margin-bottom:10px}
+#toggleSecret,#copyKey{position:absolute;right:4px;top:4px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);font-size:17px}
+#copyKey{right:40px}
+.primary{width:100%;height:42px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:650}
+#securityStatus{margin:10px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.hint{margin:8px 0 0;color:var(--faint);font-size:12px}
+.lbl{display:block;margin:0 0 5px;color:var(--muted);font-size:12px}.cfg-row{margin-bottom:12px}
+.pairing-area.paired .stepper,.pairing-area.paired .field,.pairing-area.paired #pairButton,.pairing-area.paired .hint{display:none}
+details.box summary{cursor:pointer;font-size:14px;font-weight:650;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.box summary::-webkit-details-marker{display:none}
+details.box summary::after{content:"+";color:var(--muted);font-weight:400;font-size:18px}details.box[open] summary::after{content:"−"}
+details.box[open] summary{margin-bottom:12px}
+
+/* chat */
+.chat-heading{min-height:60px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.heading-title{font-size:16px;font-weight:650;line-height:1.3;letter-spacing:-.01em}.heading-subtitle{color:var(--muted);font-size:12px}
+.session-badge{padding:4px 11px;border-radius:14px;background:var(--field);border:1px solid var(--line);color:var(--muted);font:12px var(--mono);white-space:nowrap}
+.session-badge.secure{background:var(--okbg);border-color:transparent;color:var(--ok)}
+.crypto-info{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:10px 0;overflow-x:auto;scrollbar-width:none}.crypto-info::-webkit-scrollbar{display:none}
+.crypto-item{flex-shrink:0;display:flex;gap:6px;padding:3px 10px;border-radius:12px;background:var(--field);border:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap}
+.crypto-item strong{color:var(--text);font-weight:600}
+#cryptoTestStatus{margin-left:auto}
+#cryptoTestStatus [style*="110, 231, 183"]{color:var(--ok)!important}#cryptoTestStatus [style*="251, 113, 133"]{color:var(--bad)!important}
+#messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:10px 2px 16px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.date-divider{align-self:stretch;display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12px}
+.date-divider::before,.date-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.system{align-self:center;max-width:92%;padding:4px 12px;border-radius:12px;background:var(--field);color:var(--muted);font-size:12px;text-align:center;overflow-wrap:anywhere}
+.system.success{background:var(--okbg);color:var(--ok)}.system.error{background:var(--badbg);color:var(--bad)}
+.message-row{max-width:68%;display:flex;flex-direction:column;gap:3px}
+.sent-row{align-self:flex-end;align-items:flex-end}.received-row{align-self:flex-start;align-items:flex-start}
+.message,.filecard{padding:9px 14px;border-radius:16px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.message.sent,.filecard.sent{background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.message.received,.filecard.received{background:var(--recv);border-bottom-left-radius:4px}
+.filecard{display:flex;gap:12px;align-items:center;min-width:250px;white-space:normal}.filecard>svg{font-size:24px}
+.filecard b{display:block;font-size:14px;overflow-wrap:anywhere}.filecard small{display:block;opacity:.85;font-size:12px;overflow-wrap:anywhere}
+.filecard a{color:inherit;font-weight:700}
+.bar{height:4px;border-radius:2px;background:rgba(127,127,127,.3);margin:6px 0 4px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:currentColor;transition:width .15s}
+.message-meta{display:flex;gap:8px;align-items:center;padding:0 4px;color:var(--faint);font-size:11px}
+.inspect-link{border:0;background:none;padding:0;color:var(--accent);font-size:11px;font-weight:600}
+.message-row,.system{animation:in .2s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+.composer-area{flex-shrink:0;padding:10px 0 max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.composer-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.composer-note{display:flex;align-items:center;gap:6px;color:var(--faint);font-size:12px;min-width:0}.composer-note span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.composer-note.secure{color:var(--ok)}
+#tamperButton{flex-shrink:0;display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--line);border-radius:13px;background:none;color:var(--bad);font-size:12px}
+#tamperButton:not(:disabled):hover{background:var(--badbg)}
+#chatForm{display:flex;align-items:center;gap:8px}
+#messageInput{flex:1;min-width:0;height:46px;padding:0 18px;border:1px solid var(--line);border-radius:23px;outline:none;background:var(--field);font-size:16px}#messageInput:focus{border-color:var(--accent)}
+#attachButton,#sendButton{flex-shrink:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;font-size:19px}
+#attachButton{border:1px solid var(--line);background:none;color:var(--muted)}#sendButton{border:0;background:var(--accent);color:var(--accent-ink)}
+
+/* files + security */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 4px;font-size:15px;font-weight:650}.card .sub{margin:0 0 12px;color:var(--muted);font-size:13px}
+.file-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}.file-item:last-child{border:0}
+.file-item b{display:block;font-weight:600;overflow-wrap:anywhere}.file-item small{color:var(--muted);font-size:12px}
+.file-item a{color:var(--accent);font-weight:600;text-decoration:none;flex-shrink:0}
+.empty{color:var(--faint);font-size:13px;padding:8px 0}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.kv:last-child{border:0}
+.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right;overflow-wrap:anywhere}.kv .mono{font:11px var(--mono)}
+.insp{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px}
+.plist{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto}
+.pitem{display:flex;flex-direction:column;gap:2px;text-align:left;padding:9px 11px;border:1px solid transparent;border-radius:10px;background:none}
+.pitem:hover{background:var(--field)}.pitem.sel{background:var(--soft);border-color:var(--accent)}
+.pitem .row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.pitem .pv{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;background:var(--okbg);color:var(--ok)}.badge.bad{background:var(--badbg);color:var(--bad)}
+.pf{margin-bottom:12px}.pf .lbl{margin-bottom:4px}
+.pf .val{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--field);font:12px/1.55 var(--mono);overflow-wrap:anywhere}
+.pf .val.plain{font:14px/1.5 inherit}
+.formula{font:12px var(--mono);color:var(--muted);padding:9px 11px;border-radius:8px;background:var(--soft);overflow-wrap:anywhere}
+
+/* mobile nav */
+.tabs{display:none;flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);padding:6px 10px max(8px,env(safe-area-inset-bottom))}
+.tabs button{flex:1;border:0;background:none;padding:6px;border-radius:10px;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}.tabs svg{font-size:19px}
+.app[data-view=left] .tabs [data-go=left],.app[data-view=chat] .tabs [data-go=chat],.app[data-view=files] .tabs [data-go=files],.app[data-view=security] .tabs [data-go=security]{color:var(--accent);background:var(--soft);font-weight:600}
+@media(max-width:899px){
+ .shell{display:block}.side,.main{display:none;height:100%}
+ .app[data-view=left] .side{display:flex;border:0}.app:not([data-view=left]) .main{display:flex}
+ .maintabs{display:none}.tabs{display:flex}.app.typing .tabs{display:none}
+ #paneChat{padding:0 14px}.scroll{padding:14px}.message-row{max-width:88%}
+ .chip{height:26px;padding:0 9px;font-size:11px}#encryptionChip{display:none}
+ .insp{grid-template-columns:1fr}.plist{max-height:200px}
+}
+@media(max-width:380px){#statusText{display:none}}
+@media(max-height:520px){.composer-note,.hint{display:none}}
+</style>
+</head>
+
+<body>
+<main class="app" id="app" data-view="chat">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+      <div class="brand-name">SecureVault</div>
+    </div>
+    <div class="header-right">
+      <div class="chip"><span class="connection-dot" id="connectionDot"></span><span id="statusText">Connecting...</span></div>
+      <div class="chip" id="encryptionChip">
+        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+        <span id="encryptionLabel">Not paired</span>
+      </div>
+      <button id="themeToggle" type="button" aria-label="Toggle light or dark theme">
+        <svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+
+    <aside class="side">
+      <section>
+        <div class="sec-head"><h3>Conversations</h3><button class="mini" id="newChat" type="button">+ New chat</button></div>
+        <div id="convList"></div>
+        <div class="conv-actions"><button class="mini" id="renameConv" type="button">Rename</button><button class="mini danger" id="deleteConv" type="button">Delete</button></div>
+      </section>
+
+      <section class="box" id="incomingCard" hidden>
+        <h3>Pairing request</h3>
+        <p class="hint" id="incomingText" style="margin:0 0 10px"></p>
+        <input id="acceptSecret" type="password" placeholder="Enter the session key" autocomplete="off">
+        <button class="primary" id="acceptButton" type="button">Accept</button>
+      </section>
+
+      <section class="box pairing-area" id="pairingArea">
+        <h3>Session key</h3>
+        <ol class="stepper" id="stepper"><li>Shared secret</li><li>Verify proofs</li><li>Secure session</li></ol>
+        <div class="field">
+          <input id="pairingSecret" type="password" placeholder="Session key" autocomplete="off">
+          <button id="copyKey" type="button" aria-label="Copy key"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button>
+          <button id="toggleSecret" type="button" aria-label="Show or hide secret"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <button class="primary" id="pairButton" type="button">Start session</button>
+        <p id="securityStatus">Not paired. Share the key, then start the session.</p>
+        <p class="hint">Each conversation has its own key. Start the session here, then give this key to the other device: it enters the key to accept.</p>
+      </section>
+
+      <details class="box">
+        <summary>Security settings</summary>
+        <div class="cfg-row"><label class="lbl" for="cfgKeySize">AES key size</label>
+          <select class="select" id="cfgKeySize"><option value="128">AES-128</option><option value="192">AES-192</option><option value="256" selected>AES-256</option></select></div>
+        <div class="cfg-row"><label class="lbl" for="cfgHash">Key derivation hash (HKDF)</label>
+          <select class="select" id="cfgHash"><option value="SHA-256" selected>SHA-256</option><option value="SHA-384">SHA-384</option><option value="SHA-512">SHA-512</option></select></div>
+        <p class="hint" style="margin:0">Set these on the device that starts the session. The other device adopts them automatically. Locked while a session is active.</p>
+      </details>
+    </aside>
+
+    <div class="main">
+      <nav class="maintabs">
+        <button data-go="chat"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1-4.5A8 8 0 1121 12z"/></svg>Chat</button>
+        <button data-go="files"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/><path d="M14 3v5h5"/></svg>Files</button>
+        <button data-go="security"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/></svg>Security</button>
+      </nav>
+
+      <!-- CHAT TAB -->
+      <section class="pane" id="paneChat">
+        <div class="chat-heading">
+          <div><div class="heading-title" id="convTitle">Messages</div><div class="heading-subtitle" id="connectionSubtitle">Establishing secure connection</div></div>
+          <div class="session-badge" id="sessionBadge">Awaiting session</div>
+        </div>
+        <div class="crypto-info">
+          <div class="crypto-item">Cipher <strong id="chipCipher">AES-256</strong></div>
+          <div class="crypto-item">Mode <strong>CBC</strong></div>
+          <div class="crypto-item">Auth <strong>CMAC</strong></div>
+          <div class="crypto-item">KDF <strong id="chipKdf">HKDF-SHA-256</strong></div>
+        </div>
+        <section id="messages" aria-live="polite">
+          <div class="date-divider" id="dayLabel">Today</div>
+          <div class="system">Welcome to your private conversation.</div>
+          <div class="system">Pair your devices to begin.</div>
+        </section>
+        <div class="composer-area">
+          <div class="composer-top">
+            <div class="composer-note" id="composerNote">
+              <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+              <span id="composerNoteText">Pair devices to enable encryption</span>
+            </div>
+            <button type="button" id="tamperButton" title="Demonstrate CMAC tampering detection" disabled>
+              <svg viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>Tamper test
+            </button>
+          </div>
+          <form id="chatForm">
+            <button id="attachButton" type="button" aria-label="Send an encrypted file" disabled><svg viewBox="0 0 24 24"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></button>
+            <input id="fileInput" type="file" hidden>
+            <input id="messageInput" type="text" placeholder="Pair devices to start messaging..." autocomplete="off" disabled required>
+            <button id="sendButton" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </form>
+        </div>
+      </section>
+
+      <!-- FILES TAB -->
+      <section class="pane" id="paneFiles">
+        <div class="scroll">
+          <div class="card">
+            <h3>Shared files</h3>
+            <p class="sub">Files are split into chunks, encrypted and authenticated, then verified with SHA-256 on arrival. Max 10 MB.</p>
+            <button class="primary" id="sendFileBtn" type="button" style="width:auto;padding:0 18px" disabled>Send a file</button>
+            <div id="fileList" style="margin-top:12px"><div class="empty" id="fileEmpty">No files shared yet.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECURITY TAB -->
+      <section class="pane" id="paneSecurity">
+        <div class="scroll">
+          <div class="card">
+            <h3>Session</h3>
+            <p class="sub">The cryptographic parameters of the active session.</p>
+            <div class="kv"><span>Cipher</span><b id="dCipher">AES-256-CBC</b></div>
+            <div class="kv"><span>Authentication</span><b>AES-CMAC</b></div>
+            <div class="kv"><span>Key derivation</span><b id="dKdf">HKDF-SHA-256</b></div>
+            <div class="kv"><span>Role</span><b id="dRole">—</b></div>
+            <div class="kv"><span>Session ID</span><b class="mono" id="dSession">—</b></div>
+          </div>
+          <div class="card">
+            <h3>Message inspector</h3>
+            <p class="sub">What actually travels through the server: the IV, ciphertext and tag. The plaintext never leaves your device. Kept in memory only.</p>
+            <div class="insp">
+              <div class="plist" id="packetList"></div>
+              <div id="packetDetail"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <nav class="tabs">
+    <button data-go="left"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.5-2.3 1a7 7 0 00-1.7-1L14.5 3h-5l-.4 3a7 7 0 00-1.7 1l-2.3-1-2 3.5L5.1 11a7 7 0 000 2l-2 1.5 2 3.5 2.3-1a7 7 0 001.7 1l.4 3h5l.4-3a7 7 0 001.7-1l2.3 1 2-3.5-2-1.5c.1-.3.1-.7.1-1z"/></svg>Setup</button>
+    <button data-go="chat"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1-4.5A8 8 0 1121 12z"/></svg>Chat</button>
+    <button data-go="files"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/><path d="M14 3v5h5"/></svg>Files</button>
+    <button data-go="security"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/></svg>Security</button>
+  </nav>
+
+</main>
+
+<script src="/static/crypto.js"></script>
+<script src="/static/crypto-ext.js"></script>
+
+<script>
+/* Moves any floating "tests PASSED/FAILED" toast into the crypto bar */
+(function () {
+    function showResult(ok) {
+        const bar = document.querySelector(".crypto-info");
+        if (!bar) return;
+        const old = document.getElementById("cryptoTestStatus");
+        if (old) old.remove();
+        const el = document.createElement("div");
+        el.id = "cryptoTestStatus";
+        el.className = "crypto-item";
+        const dot = document.createElement("span");
+        dot.textContent = "●";
+        const label = document.createElement("strong");
+        label.textContent = ok ? "Crypto tests passed" : "Crypto test failed";
+        dot.style.color = label.style.color = ok ? "#0f7b57" : "#c4263f";
+        el.append(dot, label);
+        bar.appendChild(el);
+    }
+    function sweep(node) {
+        if (node.nodeType !== 1 || node.parentNode !== document.body) return;
+        if (node.matches("main, script, style")) return;
+        const text = node.textContent || "";
+        if (/tests?\s+(passed|failed)/i.test(text)) {
+            node.remove();
+            showResult(/passed/i.test(text));
+        }
+    }
+    Array.from(document.body.children).forEach(sweep);
+    new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(sweep)))
+        .observe(document.body, { childList: true });
+})();
+</script>
+
+<script>
+/* 1. MOBILE VIEWPORT MANAGEMENT */
+function updateAppHeight() {
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty("--app-height", h + "px");
+    window.scrollTo(0, 0);
+}
+updateAppHeight();
+window.addEventListener("resize", updateAppHeight);
+if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => { updateAppHeight(); scrollMessagesToBottom(); });
+}
+
+/* 1b. THEME TOGGLE */
+const metaTheme = document.getElementById("metaTheme");
+function syncThemeColor() {
+    metaTheme.content = document.documentElement.dataset.theme === "dark" ? "#13161d" : "#ffffff";
+}
+syncThemeColor();
+document.getElementById("themeToggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("securevault.theme", next); } catch (e) {}
+    syncThemeColor();
+});
+
+/* 2. HTML ELEMENTS */
+const messages = document.getElementById("messages");
+const statusEl = document.getElementById("statusText");
+const connectionDot = document.getElementById("connectionDot");
+const connectionSubtitle = document.getElementById("connectionSubtitle");
+const sessionBadge = document.getElementById("sessionBadge");
+const form = document.getElementById("chatForm");
+const input = document.getElementById("messageInput");
+const pairingSecret = document.getElementById("pairingSecret");
+const pairButton = document.getElementById("pairButton");
+const securityStatus = document.getElementById("securityStatus");
+const sendButton = document.getElementById("sendButton");
+const tamperButton = document.getElementById("tamperButton");
+const pairingArea = document.getElementById("pairingArea");
+const stepper = document.getElementById("stepper");
+const encryptionChip = document.getElementById("encryptionChip");
+const encryptionLabel = document.getElementById("encryptionLabel");
+const composerNote = document.getElementById("composerNote");
+const composerNoteText = document.getElementById("composerNoteText");
+const toggleSecret = document.getElementById("toggleSecret");
+
+document.getElementById("dayLabel").textContent =
+    new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+
+/* 3. WEBSOCKET CONNECTION */
+const protocol = location.protocol === "https:" ? "wss://" : "ws://";
+const socket = new WebSocket(protocol + location.host + "/ws");
+
+/* 4. SESSION VARIABLES */
+let sessionRole = null;
+let sessionId = null;
+let sessionKeys = null;
+let paired = false;
+
+/* 4b. SECURITY CONFIGURATION + ENCRYPTED FILE TRANSFER */
+const config = { keySize: 256, hash: "SHA-256" };
+const app = document.getElementById("app");
+const cfgKeySize = document.getElementById("cfgKeySize");
+const cfgHash = document.getElementById("cfgHash");
+const attachButton = document.getElementById("attachButton");
+const sendFileBtn = document.getElementById("sendFileBtn");
+const fileInput = document.getElementById("fileInput");
+const fileList = document.getElementById("fileList");
+const MAX_FILE = 10 * 1024 * 1024, CHUNK = 16384;
+const incoming = {};
+
+function refreshConfigUI() {
+    const kdf = "HKDF-" + config.hash;
+    document.getElementById("chipCipher").textContent = "AES-" + config.keySize;
+    document.getElementById("chipKdf").textContent = kdf;
+    document.getElementById("dCipher").textContent = "AES-" + config.keySize + "-CBC";
+    document.getElementById("dKdf").textContent = kdf;
+}
+cfgKeySize.addEventListener("change", () => { config.keySize = Number(cfgKeySize.value); refreshConfigUI(); });
+cfgHash.addEventListener("change", () => { config.hash = cfgHash.value; refreshConfigUI(); });
+refreshConfigUI();
+
+/* navigation: desktop tabs + mobile bottom bar share data-go */
+function setView(v) { app.dataset.view = v; }
+document.querySelectorAll("[data-go]").forEach(btn =>
+    btn.addEventListener("click", () => setView(btn.dataset.go)));
+
+function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+function safeName(n) { return String(n).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "file"; }
+
+function addFileCard(name, size, type) {
+    const row = document.createElement("div");
+    row.className = "message-row " + (type === "sent" ? "sent-row" : "received-row");
+    const card = document.createElement("div");
+    card.className = "filecard " + type;
+    card.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/><path d="M14 3v5h5"/></svg><div><b></b><small></small><div class="bar"><i></i></div><small class="st"></small></div>';
+    card.querySelector("b").textContent = safeName(name);
+    card.querySelector("small").textContent = fmtSize(size);
+    const st = card.querySelector(".st"), bar = card.querySelector(".bar i");
+    st.textContent = type === "sent" ? "Encrypting and sending..." : "Receiving...";
+    row.appendChild(card);
+    messages.appendChild(row);
+    scrollMessagesToBottom();
+    return {
+        progress(p) { bar.style.width = Math.round(p * 100) + "%"; },
+        fail(msg) { st.textContent = "✗ " + msg; },
+        done(url, sha) {
+            bar.style.width = "100%";
+            st.textContent = "";
+            logEntry({ t: "file", type: type, name: safeName(name), size: size });
+            st.append((type === "sent" ? "Sent" : "✓ Verified") + " · SHA-256 " + sha.slice(0, 12) + "… ");
+            const a = document.createElement("a");
+            a.href = url; a.download = safeName(name); a.textContent = "Download";
+            st.appendChild(a);
+            const empty = document.getElementById("fileEmpty");
+            if (empty) empty.remove();
+            const item = document.createElement("div");
+            item.className = "file-item";
+            const info = document.createElement("div");
+            const nm = document.createElement("b"), meta = document.createElement("small");
+            nm.textContent = safeName(name);
+            meta.textContent = (type === "sent" ? "Sent" : "Received · verified") + " · " + fmtSize(size) + " · SHA-256 " + sha.slice(0, 12) + "…";
+            info.append(nm, meta);
+            item.append(info, a.cloneNode(true));
+            fileList.prepend(item);
+            scrollMessagesToBottom();
+        }
+    };
+}
+
+async function sendFile(file) {
+    if (!paired || !sessionKeys) { addSystemMessage("Pair devices before sharing files.", "error"); return; }
+    if (socket.readyState !== WebSocket.OPEN) { addSystemMessage("Server connection unavailable.", "error"); return; }
+    if (file.size > MAX_FILE) { addSystemMessage("File too large (max 10 MB).", "error"); return; }
+    const card = addFileCard(file.name, file.size, "sent");
+    try {
+        const k = sessionKeys;
+        const id = crypto.getRandomValues(new Uint32Array(1))[0];
+        const buf = new Uint8Array(await file.arrayBuffer());
+        const total = Math.max(1, Math.ceil(buf.length / CHUNK));
+        const sha = await SecureVaultCrypto.sha256Hex(buf);
+        const offer = await SecureVaultCrypto.encrypt(
+            JSON.stringify({ id, name: file.name, size: buf.length, total, sha }),
+            k.encryptionKey, k.macKey
+        );
+        sendProtocolMessage({ type: "file_offer", sessionId: sessionId, encrypted: offer });
+        for (let i = 0; i < total; i++) {
+            const part = buf.slice(i * CHUNK, (i + 1) * CHUNK);
+            const plain = new Uint8Array(8 + part.length);
+            const dv = new DataView(plain.buffer);
+            dv.setUint32(0, id); dv.setUint32(4, i);
+            plain.set(part, 8);
+            const enc = await SecureVaultCrypto.encryptBytes(plain, k.encryptionKey, k.macKey);
+            sendProtocolMessage({ type: "file_chunk", sessionId: sessionId, encrypted: enc });
+            card.progress((i + 1) / total);
+            while (socket.bufferedAmount > 1000000) await new Promise(r => setTimeout(r, 30));
+        }
+        card.done(URL.createObjectURL(file), sha);
+    } catch (error) {
+        card.fail("Send failed: " + error.message);
+    }
+}
+
+// Returns true if the message was a file message (handled here)
+async function handleFileMessage(data) {
+    if (data.type !== "file_offer" && data.type !== "file_chunk") return false;
+    try {
+        if (!paired || !sessionKeys || data.sessionId !== sessionId) throw new Error("invalid session");
+        const k = sessionKeys;
+        if (data.type === "file_offer") {
+            const o = JSON.parse(await SecureVaultCrypto.decrypt(data.encrypted, k.encryptionKey, k.macKey));
+            if (typeof o.name !== "string" || !(o.size >= 0 && o.size <= MAX_FILE) ||
+                !(o.total >= 1 && o.total <= Math.ceil(MAX_FILE / CHUNK)) || !/^[0-9a-f]{64}$/.test(o.sha)) {
+                throw new Error("invalid file offer");
+            }
+            incoming[o.id] = { ...o, parts: [], count: 0, card: addFileCard(o.name, o.size, "received") };
+            return true;
+        }
+        const plain = await SecureVaultCrypto.decryptBytes(data.encrypted, k.encryptionKey, k.macKey);
+        const dv = new DataView(plain.buffer, plain.byteOffset, plain.byteLength);
+        const t = incoming[dv.getUint32(0)], i = dv.getUint32(4);
+        if (!t || i >= t.total || t.parts[i]) throw new Error("unexpected file chunk");
+        t.parts[i] = plain.slice(8);
+        t.count++;
+        t.card.progress(t.count / t.total);
+        if (t.count === t.total) {
+            delete incoming[dv.getUint32(0)];
+            const blob = new Blob(t.parts, { type: "application/octet-stream" });
+            const sha = await SecureVaultCrypto.sha256Hex(new Uint8Array(await blob.arrayBuffer()));
+            if (blob.size !== t.size || sha !== t.sha) { t.card.fail("Integrity check failed"); throw new Error("file hash mismatch"); }
+            t.card.done(URL.createObjectURL(blob), sha);
+        }
+    } catch (error) {
+        addSystemMessage("FILE REJECTED: " + error.message, "error");
+    }
+    return true;
+}
+
+attachButton.addEventListener("click", () => fileInput.click());
+sendFileBtn.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => {
+    const f = fileInput.files[0];
+    fileInput.value = "";
+    if (f) sendFile(f);
+});
+input.addEventListener("focus", () => app.classList.add("typing"));
+input.addEventListener("blur", () => app.classList.remove("typing"));
+
+/* 4c. MESSAGE INSPECTOR (in memory only, never saved) */
+const packets = [];
+let packetCounter = 0, selectedPacket = null;
+const packetList = document.getElementById("packetList");
+const packetDetail = document.getElementById("packetDetail");
+
+function recordPacket(dir, plain, enc, status, ok) {
+    const p = { id: ++packetCounter, dir, plain, enc, status, ok, ts: Date.now() };
+    packets.push(p);
+    if (packets.length > 50) packets.shift();
+    selectedPacket = p.id;
+    renderPackets();
+    return p.id;
+}
+function clearPackets() { packets.length = 0; selectedPacket = null; renderPackets(); }
+function groupHex(h) { return String(h).replace(/(.{8})/g, "$1 ").trim(); }
+
+function pfield(label, value, plain) {
+    const w = document.createElement("div"); w.className = "pf";
+    const l = document.createElement("span"); l.className = "lbl"; l.textContent = label;
+    const v = document.createElement("div"); v.className = "val" + (plain ? " plain" : ""); v.textContent = value;
+    w.append(l, v);
+    return w;
+}
+function renderPackets() {
+    packetList.textContent = "";
+    packetDetail.textContent = "";
+    if (!packets.length) {
+        const e = document.createElement("div");
+        e.className = "empty";
+        e.textContent = "Nothing yet. Send a message or run the tamper test to see the encrypted packet.";
+        packetList.appendChild(e);
+        return;
+    }
+    packets.slice().reverse().forEach(p => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "pitem" + (p.id === selectedPacket ? " sel" : "");
+        const row = document.createElement("div"); row.className = "row";
+        const t = document.createElement("span");
+        t.textContent = (p.dir === "sent" ? "Sent" : "Received") + " · " + new Date(p.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        const bd = document.createElement("span"); bd.className = "badge" + (p.ok ? "" : " bad"); bd.textContent = p.status;
+        row.append(t, bd);
+        const pv = document.createElement("div"); pv.className = "pv";
+        pv.textContent = p.plain === null ? "Not decrypted" : p.plain;
+        b.append(row, pv);
+        b.addEventListener("click", () => { selectedPacket = p.id; renderPackets(); });
+        packetList.appendChild(b);
+    });
+    const p = packets.find(x => x.id === selectedPacket) || packets[packets.length - 1];
+    const bytes = h => (h.length / 2) + " bytes";
+    packetDetail.append(
+        pfield("Plaintext (only on your device)", p.plain === null ? "Not decrypted: authentication failed first" : p.plain, true),
+        pfield("IV · " + bytes(p.enc.iv), groupHex(p.enc.iv)),
+        pfield("Ciphertext · " + bytes(p.enc.ciphertext), groupHex(p.enc.ciphertext)),
+        pfield("CMAC tag · " + bytes(p.enc.tag), groupHex(p.enc.tag))
+    );
+    const f = document.createElement("div"); f.className = "formula";
+    f.textContent = "tag = AES-CMAC( \"SecureVault-v1\" || IV || ciphertext )";
+    packetDetail.appendChild(f);
+}
+renderPackets();
+
+function openInspector(id) { selectedPacket = id; renderPackets(); setView("security"); }
+
+/* 5. USER INTERFACE FUNCTIONS */
+function scrollMessagesToBottom() {
+    requestAnimationFrame(() => { messages.scrollTop = messages.scrollHeight; });
+}
+
+function addSystemMessage(text, type = "") {
+    const element = document.createElement("div");
+    element.className = "system " + type;
+    element.textContent = text;
+    messages.appendChild(element);
+    scrollMessagesToBottom();
+}
+
+function addChatMessage(text, type, ts, packetId) {
+    const row = document.createElement("div");
+    row.className = "message-row " + (type === "sent" ? "sent-row" : "received-row");
+
+    const bubble = document.createElement("div");
+    bubble.className = "message " + type;
+    bubble.textContent = text;
+
+    const metadata = document.createElement("span");
+    metadata.className = "message-meta";
+    const time = (ts ? new Date(ts) : new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    // Received messages are only shown after the CMAC check passed
+    const label = document.createElement("span");
+    label.textContent = (type === "sent" ? "Encrypted · " : "✓ Authenticated · ") + time;
+    metadata.appendChild(label);
+    if (packetId) {
+        const link = document.createElement("button");
+        link.type = "button"; link.className = "inspect-link"; link.textContent = "View encrypted";
+        link.addEventListener("click", () => openInspector(packetId));
+        metadata.appendChild(link);
+    }
+
+    row.appendChild(bubble);
+    row.appendChild(metadata);
+    messages.appendChild(row);
+    scrollMessagesToBottom();
+}
+
+function updateSecurityStatus(text, color = "") {
+    securityStatus.textContent = text;
+    securityStatus.style.color = color;
+}
+
+// stage 1 = entering secret, 2 = exchanging proofs, 4 = all done
+function setPairingStep(stage) {
+    Array.from(stepper.children).forEach((li, i) => {
+        li.className = (i + 1) < stage ? "done" : (i + 1) === stage ? "active" : "";
+    });
+}
+
+function setSecureState(on) {
+    encryptionChip.classList.toggle("secure", on);
+    encryptionLabel.textContent = on ? "AES-" + config.keySize + " secured" : "Not paired";
+    composerNote.classList.toggle("secure", on);
+    composerNoteText.textContent = on
+        ? "End-to-end encrypted · AES-" + config.keySize + "-CBC + CMAC"
+        : "Pair devices to enable encryption";
+    sessionBadge.classList.toggle("secure", on);
+    sessionBadge.textContent = on ? "Session " + sessionId.slice(0, 8) : "Awaiting session";
+    document.getElementById("dRole").textContent = on ? sessionRole : "—";
+    document.getElementById("dSession").textContent = on ? sessionId : "—";
+    pairingArea.classList.toggle("paired", on);
+    renderConvList();
+}
+
+setPairingStep(1);
+
+function enableEncryptedChat() {
+    input.disabled = false;
+    sendButton.disabled = false;
+    tamperButton.disabled = false;
+    input.placeholder = "Write a message...";
+    attachButton.disabled = false;
+    sendFileBtn.disabled = false;
+    setView("chat");
+
+    pairingSecret.disabled = true; cfgKeySize.disabled = cfgHash.disabled = true;
+    pairButton.disabled = true;
+    pairButton.textContent = "Paired";
+
+    updateSecurityStatus("✓ Secure session active — AES-" + config.keySize + " + CMAC", "var(--ok)");
+    setPairingStep(4);
+    setSecureState(true);
+    connectionSubtitle.textContent = "Cryptographic session established";
+}
+
+function sendProtocolMessage(data) {
+    if (socket.readyState !== WebSocket.OPEN) {
+        throw new Error("WebSocket is not connected.");
+    }
+    socket.send(JSON.stringify(data));
+}
+
+function resetPairing(reason) {
+    sessionRole = null;
+    sessionId = null;
+    sessionKeys = null;
+    paired = false;
+
+    input.disabled = true;
+    sendButton.disabled = true;
+    tamperButton.disabled = true;
+    input.placeholder = "Pair devices to start messaging...";
+    attachButton.disabled = true;
+    sendFileBtn.disabled = true;
+
+    pairingSecret.disabled = false; cfgKeySize.disabled = cfgHash.disabled = false;
+    pairButton.disabled = false;
+    pairButton.textContent = "Start session";
+
+    clearPackets();
+    setPairingStep(1);
+    setSecureState(false);
+
+    updateSecurityStatus(reason, "var(--bad)");
+    addSystemMessage(reason, "error");
+}
+
+toggleSecret.addEventListener("click", () => {
+    pairingSecret.type = pairingSecret.type === "password" ? "text" : "password";
+});
+
+pairingSecret.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        pairButton.click();
+    }
+});
+
+input.addEventListener("focus", () => {
+    setTimeout(() => { updateAppHeight(); scrollMessagesToBottom(); }, 300);
+});
+
+/* 6a. SAVED CONVERSATIONS (stored in this browser) + KEY GENERATION */
+const STORE = "securevault.conversations.v1";
+const convList = document.getElementById("convList");
+const convTitle = document.getElementById("convTitle");
+const incomingCard = document.getElementById("incomingCard");
+const acceptSecret = document.getElementById("acceptSecret");
+const acceptButton = document.getElementById("acceptButton");
+let convs = [], currentId = null, pendingInit = null;
+
+function saveConvs() { try { localStorage.setItem(STORE, JSON.stringify(convs)); } catch (e) {} }
+function loadConvs() {
+    try {
+        const v = JSON.parse(localStorage.getItem(STORE) || "[]");
+        return Array.isArray(v) ? v.filter(c => c && typeof c.id === "string" && typeof c.secret === "string" && Array.isArray(c.log)) : [];
+    } catch (e) { return []; }
+}
+function cur() { return convs.find(c => c.id === currentId); }
+function normSecret(v) { return String(v).replace(/[\s-]/g, "").toUpperCase(); }
+function generateKey() {
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = crypto.getRandomValues(new Uint8Array(20));
+    let k = "";
+    for (let i = 0; i < 20; i++) { k += A[b[i] % 32]; if (i % 4 === 3 && i < 19) k += "-"; }
+    return k;
+}
+function newConv(id, secret) {
+    const c = { id: id || SecureVaultCrypto.toHex(crypto.getRandomValues(new Uint8Array(16))),
+        name: "Chat " + (convs.length + 1), secret: secret || generateKey(), log: [], updated: Date.now() };
+    convs.unshift(c);
+    saveConvs();
+    return c;
+}
+function logEntry(e) {
+    const c = cur();
+    if (!c) return;
+    e.ts = Date.now();
+    c.log.push(e);
+    if (c.log.length > 500) c.log.shift();
+    c.updated = e.ts;
+    saveConvs();
+    renderConvList();
+}
+function renderConvList() {
+    convList.textContent = "";
+    convs.slice().sort((a, b) => b.updated - a.updated).forEach(c => {
+        const row = document.createElement("div");
+        row.className = "conv" + (c.id === currentId ? " active" : "");
+        const info = document.createElement("div"), n = document.createElement("b"), sub = document.createElement("small");
+        const last = c.log[c.log.length - 1];
+        n.textContent = c.name;
+        sub.textContent = !last ? "No messages yet" : last.t === "msg" ? last.text.slice(0, 40) : "📎 " + last.name;
+        info.append(n, sub);
+        row.appendChild(info);
+        if (paired && c.id === currentId) {
+            const d = document.createElement("span");
+            d.className = "live"; d.title = "Secure session active";
+            row.appendChild(d);
+        }
+        row.addEventListener("click", () => selectConversation(c.id));
+        convList.appendChild(row);
+    });
+}
+function renderConversation() {
+    const c = cur();
+    messages.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = "date-divider";
+    d.textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    messages.appendChild(d);
+    convTitle.textContent = c.name;
+    if (!c.log.length) addSystemMessage("New conversation. Give the key to the other device, then start the session.");
+    c.log.forEach(e => e.t === "msg"
+        ? addChatMessage(e.text, e.type, e.ts)
+        : addSystemMessage((e.type === "sent" ? "File sent: " : "File received: ") + e.name + " · " + fmtSize(e.size)));
+}
+function selectConversation(id) {
+    if (id === currentId && paired) return;
+    if (sessionRole !== null && id !== currentId) resetPairing("Session ended: conversation changed.");
+    currentId = id;
+    pairingSecret.value = cur().secret;
+    pairingSecret.type = "password";
+    renderConversation();
+    renderConvList();
+    updateSecurityStatus("Not paired. Share the key, then start the session.");
+    if (window.matchMedia("(max-width:899px)").matches && app.dataset.view === "left" && convs.length > 0 && cur().log.length) setView("chat");
+}
+function showIncoming(data) {
+    pendingInit = data;
+    document.getElementById("incomingText").textContent = "Another device wants to start a secure chat. Enter the key it generated to accept.";
+    acceptSecret.value = "";
+    incomingCard.hidden = false;
+    setView("left");
+    addSystemMessage("Pairing request received. Enter the session key to accept.");
+}
+async function respond(data, secret) {
+    try {
+        const ks = Number(data.keySize || 256), hh = data.hash || "SHA-256";
+        if (![128, 192, 256].includes(ks) || !["SHA-256", "SHA-384", "SHA-512"].includes(hh)) {
+            throw new Error("Unsupported security configuration.");
+        }
+        config.keySize = ks; config.hash = hh;
+        cfgKeySize.value = ks; cfgHash.value = hh;
+        refreshConfigUI();
+
+        sessionRole = "responder";
+        sessionId = data.sessionId;
+        updateSecurityStatus("Deriving session keys...");
+
+        sessionKeys = await SecureVaultCrypto.deriveKeysEx(secret, SecureVaultCrypto.fromHex(data.salt), config.keySize, config.hash);
+        const proof = await SecureVaultCrypto.createPairingProof(sessionKeys.macKey, sessionId, "responder");
+
+        sendProtocolMessage({ type: "pairing_proof", sessionId: sessionId, role: "responder", proof: proof });
+
+        pairingSecret.disabled = true; cfgKeySize.disabled = cfgHash.disabled = true;
+        pairButton.disabled = true;
+        incomingCard.hidden = true;
+        pendingInit = null;
+        setPairingStep(2);
+        updateSecurityStatus("Waiting for initiator verification...");
+        addSystemMessage("Pairing response sent.");
+
+        const mine = sessionId;
+        setTimeout(() => {
+            if (!paired && sessionRole === "responder" && sessionId === mine) {
+                resetPairing("Pairing timed out. Check the key and try again.");
+            }
+        }, 20000);
+    } catch (error) {
+        resetPairing("Pairing failed: " + error.message);
+    }
+}
+
+acceptButton.addEventListener("click", async () => {
+    if (!pendingInit || sessionRole !== null || paired) return;
+    const secret = normSecret(acceptSecret.value);
+    if (secret.length < 12) { updateSecurityStatus("Enter the full session key.", "var(--bad)"); return; }
+    const d = pendingInit;
+    let c = convs.find(x => x.id === d.convId);
+    if (c) c.secret = acceptSecret.value.trim(); else c = newConv(d.convId, acceptSecret.value.trim());
+    saveConvs();
+    selectConversation(c.id);
+    await respond(d, secret);
+});
+document.getElementById("newChat").addEventListener("click", () => { selectConversation(newConv().id); });
+document.getElementById("renameConv").addEventListener("click", () => {
+    const name = prompt("Conversation name", cur().name);
+    if (name && name.trim()) { cur().name = name.trim().slice(0, 40); convTitle.textContent = cur().name; saveConvs(); renderConvList(); }
+});
+document.getElementById("deleteConv").addEventListener("click", () => {
+    if (!confirm("Delete this conversation, its history and its key from this device?")) return;
+    if (sessionRole !== null) resetPairing("Session ended: conversation deleted.");
+    convs = convs.filter(c => c.id !== currentId);
+    if (!convs.length) newConv();
+    currentId = null;
+    saveConvs();
+    selectConversation(convs[0].id);
+});
+document.getElementById("copyKey").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(pairingSecret.value); updateSecurityStatus("Key copied to clipboard."); }
+    catch (e) { pairingSecret.type = "text"; pairingSecret.select(); updateSecurityStatus("Select and copy the key manually."); }
+});
+
+convs = loadConvs();
+if (!convs.length) newConv();
+selectConversation(convs[0].id);
+
+/* 6. WEBSOCKET EVENTS */
+socket.onopen = () => {
+    statusEl.textContent = "Connected";
+    connectionDot.classList.remove("error");
+    connectionDot.classList.add("online");
+    connectionSubtitle.textContent = "Secure transport established";
+    addSystemMessage("Connected to SecureVault server.", "success");
+};
+
+socket.onclose = () => {
+    statusEl.textContent = "Disconnected";
+    connectionDot.classList.remove("online");
+    connectionDot.classList.add("error");
+    connectionSubtitle.textContent = "Connection unavailable";
+    resetPairing("Connection lost. Session terminated.");
+};
+
+socket.onerror = () => {
+    statusEl.textContent = "Connection error";
+    connectionDot.classList.add("error");
+    connectionSubtitle.textContent = "Unable to reach server";
+};
+
+/* 7. INITIATE SECURE PAIRING */
+pairButton.addEventListener("click", async () => {
+    if (socket.readyState !== WebSocket.OPEN) {
+        updateSecurityStatus("Server connection unavailable.", "var(--bad)");
+        return;
+    }
+
+    if (sessionRole !== null) {
+        updateSecurityStatus("A pairing attempt is already active.");
+        return;
+    }
+
+    const secret = normSecret(pairingSecret.value);
+    cur().secret = pairingSecret.value.trim();
+    saveConvs();
+
+    if (secret.trim().length < 12) {
+        updateSecurityStatus("Enter a secret with at least 12 characters.", "var(--bad)");
+        return;
+    }
+
+    try {
+        sessionRole = "initiator";
+        sessionId = SecureVaultCrypto.generateSessionId();
+        const salt = SecureVaultCrypto.generateSalt();
+
+        updateSecurityStatus("Generating cryptographic keys...");
+
+        sessionKeys = await SecureVaultCrypto.deriveKeysEx(secret, salt, config.keySize, config.hash);
+
+        sendProtocolMessage({
+            type: "session_init",
+            sessionId: sessionId,
+            salt: SecureVaultCrypto.toHex(salt), keySize: config.keySize, hash: config.hash, convId: cur().id
+        });
+
+        pairingSecret.disabled = true; cfgKeySize.disabled = cfgHash.disabled = true;
+        pairButton.disabled = true;
+
+        setPairingStep(2);
+        updateSecurityStatus("Waiting for the other device to enter the key...");
+        addSystemMessage("Pairing request sent.");
+
+    } catch (error) {
+        resetPairing("Pairing error: " + error.message);
+    }
+});
+
+/* 8. RECEIVE PROTOCOL AND CHAT MESSAGES */
+socket.onmessage = async (event) => {
+    let data;
+
+    try {
+        data = JSON.parse(event.data);
+    } catch {
+        addSystemMessage("Invalid server message received.", "error");
+        return;
+    }
+
+    try {
+        /* RESPONDER RECEIVES PAIRING REQUEST */
+        if (data.type === "session_init") {
+            if (sessionRole !== null || paired) {
+                return;
+            }
+
+            if (
+                typeof data.sessionId !== "string" ||
+                !/^[0-9a-f]{32}$/i.test(data.sessionId) ||
+                typeof data.salt !== "string" ||
+                !/^[0-9a-f]{32}$/i.test(data.salt)
+            ) {
+                throw new Error("Invalid pairing request.");
+            }
+
+            if (typeof data.convId !== "string" || !/^[0-9a-f]{32}$/i.test(data.convId)) {
+                throw new Error("Invalid pairing request.");
+            }
+
+            const known = convs.find(c => c.id === data.convId);
+
+            if (known && normSecret(known.secret).length >= 12) {
+                selectConversation(known.id);
+                addSystemMessage("Pairing request received. Using this conversation's saved key.");
+                await respond(data, normSecret(known.secret));
+            } else {
+                showIncoming(data);
+            }
+            return;
+        }
+
+        /* RECEIVE PAIRING PROOF */
+        if (data.type === "pairing_proof") {
+            if (data.sessionId !== sessionId || !sessionKeys) {
+                return;
+            }
+
+            /* INITIATOR VERIFIES RESPONDER */
+            if (sessionRole === "initiator") {
+                if (data.role !== "responder") {
+                    throw new Error("Unexpected pairing role.");
+                }
+
+                const valid = await SecureVaultCrypto.verifyPairingProof(
+                    sessionKeys.macKey,
+                    sessionId,
+                    "responder",
+                    data.proof
+                );
+
+                if (!valid) {
+                    throw new Error("Responder verification failed.");
+                }
+
+                const proof = await SecureVaultCrypto.createPairingProof(
+                    sessionKeys.macKey,
+                    sessionId,
+                    "initiator"
+                );
+
+                sendProtocolMessage({
+                    type: "pairing_proof",
+                    sessionId: sessionId,
+                    role: "initiator",
+                    proof: proof
+                });
+
+                paired = true;
+                enableEncryptedChat();
+
+                addSystemMessage("Responder cryptographic proof verified.", "success");
+                addSystemMessage("Secure session established.", "success");
+                return;
+            }
+
+            /* RESPONDER VERIFIES INITIATOR */
+            if (sessionRole === "responder") {
+                if (data.role !== "initiator") {
+                    throw new Error("Unexpected pairing role.");
+                }
+
+                const valid = await SecureVaultCrypto.verifyPairingProof(
+                    sessionKeys.macKey,
+                    sessionId,
+                    "initiator",
+                    data.proof
+                );
+
+                if (!valid) {
+                    throw new Error("Initiator verification failed.");
+                }
+
+                paired = true;
+                enableEncryptedChat();
+
+                addSystemMessage("Initiator cryptographic proof verified.", "success");
+                addSystemMessage("Secure session established.", "success");
+                return;
+            }
+        }
+
+        /* RECEIVE ENCRYPTED CHAT MESSAGE */
+        if (data.type === "encrypted_message") {
+            if (!paired || !sessionKeys || data.sessionId !== sessionId) {
+                addSystemMessage("Rejected message: invalid session.", "error");
+                return;
+            }
+
+            const plaintext = await SecureVaultCrypto.decrypt(
+                data.encrypted,
+                sessionKeys.encryptionKey,
+                sessionKeys.macKey
+            );
+
+            const pid = recordPacket("received", plaintext, data.encrypted, "Verified", true);
+            addChatMessage(plaintext, "received", null, pid);
+            logEntry({ t: "msg", type: "received", text: plaintext });
+            return;
+        }
+
+        if (await handleFileMessage(data)) return;
+
+        addSystemMessage("Unknown protocol message received.", "error");
+
+    } catch (error) {
+        if (data.type === "encrypted_message") {
+            const e = data.encrypted;
+            if (e && typeof e.iv === "string" && typeof e.ciphertext === "string" && typeof e.tag === "string") {
+                recordPacket("received", null, e, "Rejected", false);
+            }
+            addSystemMessage(
+                "MESSAGE REJECTED: Authentication failed. " + error.message,
+                "error"
+            );
+            return;
+        }
+
+        resetPairing("Pairing failed: " + error.message);
+    }
+};
+
+/* 9. ENCRYPTED MESSAGE SENDING */
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = input.value.trim();
+
+    if (!message) {
+        return;
+    }
+
+    if (!paired || !sessionKeys) {
+        addSystemMessage("Please establish a secure session first.", "error");
+        return;
+    }
+
+    if (socket.readyState !== WebSocket.OPEN) {
+        addSystemMessage("Server connection unavailable.", "error");
+        return;
+    }
+
+    try {
+        sendButton.disabled = true;
+
+        const encrypted = await SecureVaultCrypto.encrypt(
+            message,
+            sessionKeys.encryptionKey,
+            sessionKeys.macKey
+        );
+
+        sendProtocolMessage({
+            type: "encrypted_message",
+            sessionId: sessionId,
+            encrypted: encrypted
+        });
+
+        const pid = recordPacket("sent", message, encrypted, "Sent", true);
+        addChatMessage(message, "sent", null, pid);
+        logEntry({ t: "msg", type: "sent", text: message });
+        input.value = "";
+
+    } catch (error) {
+        addSystemMessage("Encryption error: " + error.message, "error");
+    } finally {
+        sendButton.disabled = !paired;
+    }
+});
+
+/* 10. TAMPERING ATTACK DEMONSTRATION */
+tamperButton.addEventListener("click", async () => {
+    if (!paired || !sessionKeys) {
+        addSystemMessage("Please establish a secure session first.", "error");
+        return;
+    }
+
+    if (socket.readyState !== WebSocket.OPEN) {
+        addSystemMessage("Server connection unavailable.", "error");
+        return;
+    }
+
+    try {
+        tamperButton.disabled = true;
+
+        const encrypted = await SecureVaultCrypto.encrypt(
+            "This message will be modified!",
+            sessionKeys.encryptionKey,
+            sessionKeys.macKey
+        );
+
+        const modifiedCiphertext = SecureVaultCrypto.fromHex(encrypted.ciphertext);
+        modifiedCiphertext[0] ^= 1;
+
+        const tamperedMessage = {
+            ...encrypted,
+            ciphertext: SecureVaultCrypto.toHex(modifiedCiphertext)
+        };
+
+        sendProtocolMessage({
+            type: "encrypted_message",
+            sessionId: sessionId,
+            encrypted: tamperedMessage
+        });
+
+        recordPacket("sent", "This message will be modified!", tamperedMessage, "Tampered (test)", false);
+        addSystemMessage("Tampering test sent: ciphertext modified, original CMAC retained.");
+
+    } catch (error) {
+        addSystemMessage("Tampering test error: " + error.message, "error");
+    } finally {
+        tamperButton.disabled = !paired;
+    }
+});
+</script>
+
+<script src="/static/rsa-integration.js"></script>
+
+</body>
+</html>
